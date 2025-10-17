@@ -1,0 +1,33 @@
+{
+  "crew": [
+    {
+      "id": "planner-1",
+      "name": "Planner",
+      "description": "Creates a plan to complete a task",
+      "signature": "task:string -> plan:string",
+      "provider": "google-gemini",
+      "providerKeyName": "GEMINI_API_KEY",
+      "ai": { "model": "gemini-1.5-flash", "temperature": 0 }
+    },
+    {
+      "id": "manager-1",
+      "name": "Manager",
+      "description": "Executes a plan",
+      "signature": "question:string, plan:string -> answer:string",
+      "provider": "openai",
+      "providerKeyName": "OPENAI_API_KEY",
+      "ai": { "model": "gpt-4o-mini", "temperature": 0 }
+    }
+  ],
+  "workflow": {
+    "nodes": [
+      { "id": "planner-1", "type": "agentNode", "position": { "x": 100, "y": 120 }, "data": { "agentId": "planner-1" } },
+      { "id": "manager-1", "type": "agentNode", "position": { "x": 420, "y": 120 }, "data": { "agentId": "manager-1" } }
+    ],
+    "edges": [
+      { "id": "edge-1", "source": "planner-1", "sourceHandle": "plan", "target": "manager-1", "targetHandle": "plan" }
+    ]
+  }
+}
+
+
