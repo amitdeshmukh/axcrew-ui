@@ -34,5 +34,41 @@ html, body, #root {
   }
 }
 
+@layer utilities {
+  .line-clamp-2 {
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+  }
+}
+
+/* React Flow Edge Styles */
+.data-flow-edge {
+  stroke-width: 3px !important;
+  stroke: #2aa3ff !important;
+  filter: drop-shadow(0 2px 4px rgba(42, 163, 255, 0.3));
+}
+
+.sub-agent-edge {
+  stroke-width: 1.5px !important;
+  stroke: #9ca3af !important;
+  stroke-dasharray: 5,5 !important;
+  opacity: 0.6;
+  pointer-events: none;
+}
+
+/* Ensure React Flow edge paths use these classes */
+.react-flow__edge .data-flow-edge path {
+  stroke-width: 3px !important;
+  stroke: #2aa3ff !important;
+}
+
+.react-flow__edge .sub-agent-edge path {
+  stroke-width: 1.5px !important;
+  stroke: #9ca3af !important;
+  stroke-dasharray: 5,5 !important;
+}
+
 
 

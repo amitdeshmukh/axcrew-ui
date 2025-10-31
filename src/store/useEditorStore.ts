@@ -21,13 +21,31 @@ export type AgentConfigUI = {
   mcpServers?: Record<string, any>
 }
 
+export type InitialInputsConfig = {
+  id: string
+  name: string
+  outputs: Array<{ name: string; type: 'string' | 'number' | 'boolean' | 'json'; value?: string }>
+}
+
+export type OutputNodeConfig = {
+  id: string
+  name: string
+  inputs: Array<{ name: string; type: 'string' | 'number' | 'boolean' | 'json' }>
+}
+
 type EditorState = {
   nodes: Node[]
   edges: Edge[]
   crew: AgentConfigUI[]
+  initialInputs: InitialInputsConfig[]
+  outputNodes: OutputNodeConfig[]
   selectedNodeId: string | null
   addNode: (agentPartial?: Partial<AgentConfigUI>) => void
+  addInitialInputsNode: () => void
+  addOutputNode: () => void
   updateNodeConfig: (nodeId: string, newConfig: Partial<AgentConfigUI>) => void
+  updateInitialInputs: (nodeId: string, newConfig: Partial<InitialInputsConfig>) => void
+  updateOutputNode: (nodeId: string, newConfig: Partial<OutputNodeConfig>) => void
   onNodesChange: OnNodesChange
   onEdgesChange: OnEdgesChange
   onConnect: OnConnect
@@ -43,6 +61,8 @@ export const useEditorStore = create<EditorState>((set, get) => ({
   nodes: [],
   edges: [],
   crew: [],
+  initialInputs: [],
+  outputNodes: [],
   selectedNodeId: null,
 
   addNode: (agentPartial = {}) => {
@@ -74,24 +94,148 @@ export const useEditorStore = create<EditorState>((set, get) => ({
     }))
   },
 
-  updateNodeConfig: (nodeId, newConfig) => {
+  addInitialInputsNode: () => {
+    const id = crypto.randomUUID()
+    const initialInput: InitialInputsConfig = {
+      id,
+      name: 'Input Node',
+      outputs: [],
+    }
+    const node: Node = {
+      id,
+      type: 'initialInputsNode',
+      position: { x: 50, y: 100 + get().nodes.length * 40 },
+      data: { initialInputsId: id },
+    }
     set(state => ({
-      crew: state.crew.map(a => (a.id === nodeId ? { ...a, ...newConfig } : a)),
+      initialInputs: [...state.initialInputs, initialInput],
+      nodes: [...state.nodes, node],
+      selectedNodeId: id,
     }))
+  },
+
+  addOutputNode: () => {
+    const id = crypto.randomUUID()
+    const outputNode: OutputNodeConfig = {
+      id,
+      name: 'Output Node',
+      inputs: [],
+    }
+    const node: Node = {
+      id,
+      type: 'outputNode',
+      position: { x: 800 + get().nodes.length * 40, y: 100 },
+      data: { outputNodeId: id },
+    }
+    set(state => ({
+      outputNodes: [...state.outputNodes, outputNode],
+      nodes: [...state.nodes, node],
+      selectedNodeId: id,
+    }))
+  },
+
+  updateNodeConfig: (nodeId, newConfig) => {
+    set(state => {
+      const updated = {
+        crew: state.crew.map(a => (a.id === nodeId ? { ...a, ...newConfig } : a)),
+      }
+      // Auto-save on changes
+      setTimeout(() => {
+        try {
+          const current = useEditorStore.getState()
+          const payload = JSON.stringify({ 
+            crew: current.crew, 
+            initialInputs: current.initialInputs,
+            outputNodes: current.outputNodes,
+            workflow: { nodes: current.nodes, edges: current.edges } 
+          })
+          localStorage.setItem('axcrew-ui', payload)
+        } catch {}
+      }, 500)
+      return updated
+    })
+  },
+
+  updateInitialInputs: (nodeId, newConfig) => {
+    set(state => {
+      const updated = {
+        initialInputs: state.initialInputs.map(ip => (ip.id === nodeId ? { ...ip, ...newConfig } : ip)),
+      }
+      // Auto-save on changes
+      setTimeout(() => {
+        try {
+          const current = useEditorStore.getState()
+          const payload = JSON.stringify({ 
+            crew: current.crew, 
+            initialInputs: current.initialInputs,
+            outputNodes: current.outputNodes,
+            workflow: { nodes: current.nodes, edges: current.edges } 
+          })
+          localStorage.setItem('axcrew-ui', payload)
+        } catch {}
+      }, 500)
+      return updated
+    })
+  },
+
+  updateOutputNode: (nodeId, newConfig) => {
+    set(state => {
+      const updated = {
+        outputNodes: state.outputNodes.map(op => (op.id === nodeId ? { ...op, ...newConfig } : op)),
+      }
+      // Auto-save on changes
+      setTimeout(() => {
+        try {
+          const current = useEditorStore.getState()
+          const payload = JSON.stringify({ 
+            crew: current.crew, 
+            initialInputs: current.initialInputs,
+            outputNodes: current.outputNodes,
+            workflow: { nodes: current.nodes, edges: current.edges } 
+          })
+          localStorage.setItem('axcrew-ui', payload)
+        } catch {}
+      }, 500)
+      return updated
+    })
   },
 
   onNodesChange: changes => {
     set(state => ({
       nodes: applyNodeChanges(changes, state.nodes),
     }))
+    // Auto-save on node changes
+    setTimeout(() => {
+      try {
+        const current = useEditorStore.getState()
+        const payload = JSON.stringify({ 
+          crew: current.crew, 
+          initialInputs: current.initialInputs,
+          workflow: { nodes: current.nodes, edges: current.edges } 
+        })
+        localStorage.setItem('axcrew-ui', payload)
+      } catch {}
+    }, 500)
   },
 
   onEdgesChange: changes => {
     set(state => ({ edges: applyEdgeChanges(changes, state.edges) }))
+    // Auto-save on edge changes
+    setTimeout(() => {
+      try {
+        const current = useEditorStore.getState()
+        const payload = JSON.stringify({ 
+          crew: current.crew, 
+          initialInputs: current.initialInputs,
+          workflow: { nodes: current.nodes, edges: current.edges } 
+        })
+        localStorage.setItem('axcrew-ui', payload)
+      } catch {}
+    }, 500)
   },
 
-  onConnect: connection => {
-    set(state => ({ edges: [...state.edges, { ...connection, id: crypto.randomUUID() } as any] }))
+  onConnect: () => {
+    // Connection handled in Canvas component with validation
   },
 
   setSelectedNodeId: nodeId => set({ selectedNodeId: nodeId }),
@@ -102,7 +246,9 @@ export const useEditorStore = create<EditorState>((set, get) => ({
       const nodes = json.workflow.nodes as Node[]
       const edges = json.workflow.edges as Edge[]
       const crew = json.crew as AgentConfigUI[]
-      set({ nodes, edges, crew })
+      const initialInputs = (json.initialInputs || []) as InitialInputsConfig[]
+      const outputNodes = (json.outputNodes || []) as OutputNodeConfig[]
+      set({ nodes, edges, crew, initialInputs, outputNodes })
       return
     }
     if (json && Array.isArray(json.crew)) {
@@ -113,13 +259,13 @@ export const useEditorStore = create<EditorState>((set, get) => ({
         position: { x: 120 * i, y: 100 },
         data: { agentId: a.id },
       }))
-      set({ crew, nodes, edges: [] })
+      set({ crew, nodes, edges: [], initialInputs: [], outputNodes: [] })
     }
   },
 
   exportUiConfig: () => {
-    const { nodes, edges, crew } = get()
-    const json = JSON.stringify({ crew, workflow: { nodes, edges } }, null, 2)
+    const { nodes, edges, crew, initialInputs, outputNodes } = get()
+    const json = JSON.stringify({ crew, initialInputs, outputNodes, workflow: { nodes, edges } }, null, 2)
     return json
   },
 
@@ -134,14 +280,20 @@ export const useEditorStore = create<EditorState>((set, get) => ({
       if (!raw) return
       const parsed = JSON.parse(raw)
       if (parsed && parsed.crew && parsed.workflow) {
-        set({ crew: parsed.crew, nodes: parsed.workflow.nodes, edges: parsed.workflow.edges })
+          set({ 
+          crew: parsed.crew, 
+          initialInputs: parsed.initialInputs || [],
+          outputNodes: parsed.outputNodes || [],
+          nodes: parsed.workflow.nodes, 
+          edges: parsed.workflow.edges 
+        })
       }
     } catch {}
   },
   saveToLocalStorage: () => {
     try {
-      const { crew, nodes, edges } = get()
-      const payload = JSON.stringify({ crew, workflow: { nodes, edges } })
+      const { crew, nodes, edges, initialInputs, outputNodes } = get()
+      const payload = JSON.stringify({ crew, initialInputs, outputNodes, workflow: { nodes, edges } })
       localStorage.setItem('axcrew-ui', payload)
     } catch {}
   },
