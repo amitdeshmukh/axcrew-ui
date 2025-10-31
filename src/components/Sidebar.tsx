@@ -29,6 +29,20 @@ export default function Sidebar() {
         <textarea className="input min-h-[80px]" value={agent.description || ''} onChange={e => updateNodeConfig(agent.id, { description: e.target.value })} />
       </div>
       <div>
+        <label className="label">Definition (persona)</label>
+        <textarea className="input min-h-[100px]" value={agent.definition || ''} onChange={e => {
+          const next = e.target.value
+          updateNodeConfig(agent.id, { definition: next })
+          const base = validateAgent({ ...agent, definition: next }).errors
+          setErrors(base)
+        }} placeholder="At least 100 characters. If set, overrides prompt." />
+        {errors['definition'] && <p className="mt-1 text-xs text-red-600">{errors['definition']}</p>}
+      </div>
+      <div>
+        <label className="label">Prompt (alias of definition)</label>
+        <textarea className="input min-h-[80px]" value={agent.prompt || ''} onChange={e => updateNodeConfig(agent.id, { prompt: e.target.value })} />
+      </div>
+      <div>
         <label className="label">Signature</label>
         <input className="input" value={agent.signature} onChange={e => {
           const next = e.target.value
@@ -42,12 +56,34 @@ export default function Sidebar() {
       <div className="grid grid-cols-2 gap-2">
         <div>
           <label className="label">Provider</label>
-          <input className="input" value={agent.provider || ''} onChange={e => updateNodeConfig(agent.id, { provider: e.target.value })} />
+          <select className="input" value={agent.provider || ''} onChange={e => {
+            const nextProvider = e.target.value
+            const suggestion = suggestProviderKeyName(nextProvider)
+            updateNodeConfig(agent.id, {
+              provider: nextProvider,
+              providerKeyName: suggestion || agent.providerKeyName
+            })
+          }}>
+            <option value="">Select provider</option>
+            {Array.from(SUPPORTED_PROVIDERS).map(p => (
+              <option key={p} value={p}>{p}</option>
+            ))}
+          </select>
         </div>
         <div>
           <label className="label">Provider Key Name</label>
-          <input className="input" value={agent.providerKeyName || ''} onChange={e => updateNodeConfig(agent.id, { providerKeyName: e.target.value })} />
+          <input className="input" value={agent.providerKeyName || ''} onChange={e => updateNodeConfig(agent.id, { providerKeyName: e.target.value })} placeholder={agent.provider ? (suggestProviderKeyName(agent.provider) || '') : ''} />
         </div>
+      </div>
+      <div>
+        <label className="label">API URL (optional)</label>
+        <input className="input" value={agent.apiURL || ''} onChange={e => {
+          const next = e.target.value
+          updateNodeConfig(agent.id, { apiURL: next })
+          const base = validateAgent({ ...agent, apiURL: next }).errors
+          setErrors(base)
+        }} placeholder="https://... for custom endpoints (e.g., Ollama)" />
+        {errors['apiURL'] && <p className="mt-1 text-xs text-red-600">{errors['apiURL']}</p>}
       </div>
       <div>
         <label className="label">AI Model</label>
@@ -58,11 +94,50 @@ export default function Sidebar() {
         }} />
         {errors['ai.model'] && <p className="mt-1 text-xs text-red-600">{errors['ai.model']}</p>}
       </div>
+      <div>
+        <label className="label">Temperature</label>
+        <input className="input" type="number" min={0} max={2} step={0.1} value={agent.ai?.temperature ?? ''} onChange={e => {
+          const val = e.target.value === '' ? undefined : Number(e.target.value)
+          const next = { ...(agent.ai || {}), temperature: val }
+          updateNodeConfig(agent.id, { ai: next })
+          setErrors(validateAgent({ ...agent, ai: next }).errors)
+        }} />
+      </div>
+
+      <ProviderArgsEditor />
 
       <div className="pt-3 border-t">
         <div className="font-medium text-sm mb-2 text-gray-800">MCP Servers</div>
         <McpEditor />
       </div>
+    </div>
+  )
+}
+
+function ProviderArgsEditor() {
+  const agentId = useEditorStore(s => s.selectedNodeId)
+  const crew = useEditorStore(s => s.crew)
+  const updateNodeConfig = useEditorStore(s => s.updateNodeConfig)
+  const agent = crew.find(a => a.id === agentId)
+  if (!agent) return null
+  const args = agent.providerArgs || {}
+  return (
+    <div className="pt-3 border-t">
+      <div className="font-medium text-sm mb-2 text-gray-800">Provider Args</div>
+      <div className="text-xs text-gray-600 mb-2">Optional provider-specific parameters. For example, Azure OpenAI may use resourceName, deploymentName, version. Enter as key/value pairs.</div>
+      <div className="space-y-2">
+        {Object.entries(args).map(([k, v]) => (
+          <div key={k} className="grid grid-cols-2 gap-2">
+            <input className="input text-xs" value={k} readOnly />
+            <input className="input text-xs" value={String(v)} onChange={e => updateNodeConfig(agent.id, { providerArgs: { ...args, [k]: e.target.value } })} />
+          </div>
+        ))}
+      </div>
+      <button className="btn-secondary text-xs mt-2" onClick={() => {
+        const key = prompt('Provider arg key (e.g., resourceName)')
+        if (!key) return
+        updateNodeConfig(agent.id, { providerArgs: { ...args, [key]: '' } })
+      }}>Add Provider Arg</button>
     </div>
   )
 }

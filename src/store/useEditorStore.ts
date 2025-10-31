@@ -11,6 +11,10 @@ export type AgentConfigUI = {
   providerKeyName?: string
   ai?: Record<string, any>
   options?: Record<string, any>
+  definition?: string
+  prompt?: string
+  apiURL?: string
+  providerArgs?: Record<string, any>
   functions?: string[]
   agents?: string[]
   examples?: Array<Record<string, any>>
